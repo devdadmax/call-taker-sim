@@ -1,0 +1,49 @@
+{
+  "name": "call-taker-sim",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A 911 call-taking practice line: a simulated caller, a CAD entry form, and a scorecard.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm build && wrangler dev --port 8821 --inspector-port 8822",
+    "build": "pnpm build:client && pnpm build:scenarios",
+    "build:client": "esbuild src/client/main.ts --bundle --format=esm --target=es2022 --sourcemap --outfile=public/app.js",
+    "build:scenarios": "tsx scripts/scenarios.ts build",
+    "scenarios:check": "tsx scripts/scenarios.ts check",
+    "db:setup": "pnpm build:scenarios && wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file build/scenarios.sql",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/client/tsconfig.json && tsc -p tsconfig.node.json",
+    "types": "wrangler types --strict-vars=false",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run --project unit --project worker",
+    "test:unit": "vitest run --project unit",
+    "test:worker": "vitest run --project worker",
+    "eval": "vitest run --project evals",
+    "test:e2e": "playwright test",
+    "e2e:server": "tsx scripts/e2e-server.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.3",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1",
+    "yaml": "^2.9.1"
+  },
+  "packageManager": "pnpm@12.28.0"
+}

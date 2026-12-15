@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+worker-configuration.d.ts
+public/app.js
+build/
+.wrangler/
+test-results/
+playwright-report/

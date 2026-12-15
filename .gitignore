@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env
+build/
+public/app.js
+public/app.js.map
+test-results/
+playwright-report/
+coverage/
+*.log
