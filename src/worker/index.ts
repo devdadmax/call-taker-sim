@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { INCIDENT_TYPES, HAZARDS, PRIORITIES } from "../core/cad";
 import { UNIVERSAL_CHECKS, BAND_LABELS } from "../core/scoring";
-import type { Turn } from "../core/transcript";
 import { CallSession, type CallError, type Result } from "./call-session";
 import { chooseCaller, readConfig } from "./config";
 import { claimVisitorCall, getAttempt, getScenario, listScenarios, spentToday, utcDay } from "./db";
@@ -181,12 +180,7 @@ async function route(request: Request, env: AppEnv): Promise<Response> {
   if (attemptMatch && method === "GET") {
     const attempt = await getAttempt(env.DB, attemptMatch[1] ?? "");
     if (!attempt) throw new HttpError(404, "not_found", "No such attempt.");
-    const transcript = (attempt.transcript as Turn[]).map(({ speaker, text, at }) => ({
-      speaker,
-      text,
-      at,
-    }));
-    return json({ attempt: { ...attempt, transcript } });
+    return json({ attempt });
   }
 
   throw new HttpError(404, "not_found", "Not found.");

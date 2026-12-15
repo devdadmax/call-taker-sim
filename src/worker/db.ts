@@ -1,3 +1,5 @@
+import type { PublicAttempt } from "../core/api-types";
+import type { Turn } from "../core/transcript";
 import { parseScenario, type Scenario, type ScenarioSummary } from "../core/scenario";
 import type { Scorecard } from "../core/scoring";
 import type { LlmUsage } from "../core/usage";
@@ -137,14 +139,6 @@ export async function insertAttempt(db: D1Database, a: AttemptRow): Promise<void
     .run();
 }
 
-export interface PublicAttempt {
-  id: string;
-  endedAt: number;
-  callerProvider: string;
-  scorecard: Scorecard;
-  transcript: unknown;
-}
-
 export async function getAttempt(db: D1Database, id: string): Promise<PublicAttempt | null> {
   const row = await db
     .prepare(
@@ -164,6 +158,10 @@ export async function getAttempt(db: D1Database, id: string): Promise<PublicAtte
     endedAt: row.ended_at,
     callerProvider: row.caller_provider,
     scorecard: JSON.parse(row.scorecard) as Scorecard,
-    transcript: JSON.parse(row.transcript),
+    transcript: (JSON.parse(row.transcript) as Turn[]).map(({ speaker, text, at }) => ({
+      speaker,
+      text,
+      at,
+    })),
   };
 }

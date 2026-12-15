@@ -139,6 +139,17 @@ describe("working a call", () => {
     expect(JSON.stringify(res.body)).not.toContain("555-555-0187");
   });
 
+  it("echoes the trainee turn with the server's timestamp", async () => {
+    const callId = await startCall("loud-party");
+    const res = await api("POST", `/api/calls/${callId}/say`, { text: "  Where are you?  " });
+    expect(res.body.heard).toEqual({
+      speaker: "trainee",
+      text: "Where are you?",
+      at: expect.any(Number),
+    });
+    expect(res.body.reply.at).toBeGreaterThanOrEqual(res.body.heard.at);
+  });
+
   it("keeps the first dispatch time when dispatch is pressed again", async () => {
     const callId = await startCall("loud-party");
     const first = await api("POST", `/api/calls/${callId}/dispatch`, { cad: emptyCad() });

@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import type { PublicCall } from "../core/api-types";
 import { CadEntrySchema, emptyCad, type CadEntry } from "../core/cad";
 import { AnthropicCaller } from "../core/caller/anthropic";
 import { guardCallerReply } from "../core/caller/guard";
@@ -41,20 +42,6 @@ interface CallData {
   callerLatenciesMs: number[];
   attemptId: string | null;
   scorecard: Scorecard | null;
-}
-
-export interface PublicCall {
-  callId: string;
-  status: CallData["status"];
-  provider: CallData["provider"];
-  notice: string | null;
-  startedAt: number;
-  elapsedMs: number;
-  transcript: Turn[];
-  cad: CadEntry;
-  dispatchedAtMs: number | null;
-  attemptId: string | null;
-  limits: { maxMessageChars: number; maxTraineeTurns: number; maxCallMs: number };
 }
 
 export type CallError =
@@ -136,7 +123,7 @@ export class CallSession extends DurableObject<AppEnv> {
     return data ? ok(this.toPublic(data)) : fail("not_found", "No such call.");
   }
 
-  async say(text: string): Promise<Result<{ reply: Turn; elapsedMs: number }>> {
+  async say(text: string): Promise<Result<{ heard: Turn; reply: Turn; elapsedMs: number }>> {
     const data = await this.load();
     if (!data) return fail("not_found", "No such call.");
     if (data.status !== "active") return fail("ended", "This call has ended.");
@@ -159,7 +146,8 @@ export class CallSession extends DurableObject<AppEnv> {
       );
     }
 
-    data.transcript.push({ speaker: "trainee", text: message, at: elapsed });
+    const heard: Turn = { speaker: "trainee", text: message, at: elapsed };
+    data.transcript.push(heard);
 
     this.busy = true;
     const t0 = Date.now();
@@ -195,7 +183,7 @@ export class CallSession extends DurableObject<AppEnv> {
       data.transcript.push(turn);
       data.callerLatenciesMs.push(Date.now() - t0);
       await this.save(data);
-      return ok({ reply: publicTurn(turn), elapsedMs: turn.at });
+      return ok({ heard, reply: publicTurn(turn), elapsedMs: turn.at });
     } finally {
       this.busy = false;
     }
