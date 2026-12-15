@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "pnpm build && wrangler dev --port 8821 --inspector-port 8822",
     "build": "pnpm build:client && pnpm build:scenarios",
-    "build:client": "esbuild src/client/main.ts --bundle --format=esm --target=es2022 --sourcemap --outfile=public/app.js",
+    "build:client": "esbuild src/client/main.ts --bundle --format=esm --target=es2022 --minify --sourcemap --outfile=public/app.js",
     "build:scenarios": "tsx scripts/scenarios.ts build",
     "scenarios:check": "tsx scripts/scenarios.ts check",
     "db:setup": "pnpm build:scenarios && wrangler d1 migrations apply DB --local && wrangler d1 execute DB --local --file build/scenarios.sql",
