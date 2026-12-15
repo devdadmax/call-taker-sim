@@ -1,0 +1,9 @@
+# Copy to .dev.vars for local development. .dev.vars is ignored by git.
+# Leaving everything unset runs the free, deterministic scripted caller.
+
+# CALLER_PROVIDER=anthropic
+# REVIEW_PROVIDER=anthropic
+# ANTHROPIC_API_KEY=
+# ANTHROPIC_MODEL=claude-sonnet-5-5
+# DAILY_LLM_BUDGET_USD=5
+# VISITOR_HASH_SALT=change-me
