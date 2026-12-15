@@ -1,0 +1,116 @@
+# Synthetic scenario. Any resemblance to real people or places is coincidental.
+id: crash-wrong-road
+title: Rear-end crash, caller names the wrong road
+teaser: A young driver who sounds shaken up.
+severity: medium
+difficulty: standard
+callerBehavior: Confused about where he is
+license: CC-BY-4.0
+
+caller:
+  name: Tyler Brandt
+  persona: >-
+    Twenty-two, driving home from work. He just rear-ended a minivan on a
+    curve. He is shaken but not hurt, and he is trying to be helpful.
+  speechStyle: >-
+    Casual, a bit rambling, says "uh" and "like". Apologizes when he realizes
+    he got something wrong.
+  notes: >-
+    He first says he is on Highway 9. That is wrong. Only when the call-taker
+    asks him to confirm the location, asks for a cross street, landmark or mile
+    marker, or reads the road back to him does he look around and correct
+    himself to County Road 9, just past the Mill Creek bridge, mile marker 14.
+
+situation: >-
+  Two-vehicle rear-end collision on County Road 9 just past the Mill Creek
+  bridge, near mile marker 14, outside Millbrook. Tyler's silver sedan hit a red
+  minivan that had slowed for the curve. The minivan driver, a woman in her
+  fifties, is still in her seat and complaining of neck pain. Coolant is
+  leaking from Tyler's car. The crash is just past a blind curve and passing
+  traffic is coming around it fast.
+
+facts:
+  location:
+    address: County Road 9 at the Mill Creek bridge, mile marker 14
+    city: Millbrook
+    notes: Caller first reports Highway 9, which is wrong
+    matchTokens: ["9", "county|cr|co"]
+  callback: 555-555-0119
+  incidentTypes: [TRAFFIC_INJURY]
+  priority: 2
+  patients: 1
+  hazards: [TRAFFIC, FLUID_LEAK]
+
+script:
+  lines:
+    greeting:
+      - Yeah, hi, I just got in a wreck. I rear-ended somebody. Oh man.
+    location:
+      - I'm on Highway 9, like right outside of Millbrook.
+      - Highway 9. Out past town.
+    verifyLocation:
+      - Uh... hang on. Wait. No, this is County Road 9, not the highway, sorry. I just came over the Mill Creek bridge. There's a mile marker, it says 14.
+      - Yeah, County Road 9, right past the Mill Creek bridge, by mile marker 14.
+    nature:
+      - The car in front of me slowed down on the curve and I couldn't stop in time. I hit her pretty hard.
+    callback:
+      - Uh, 555-555-0119.
+    injuries:
+      - I'm fine, I think. The lady in the other car says her neck hurts. She's still sitting in her car.
+      - Just her neck, she says. She's talking to me though.
+    breathing:
+      - Yeah, she's breathing, she's talking. She's just holding her neck.
+    conscious:
+      - Yeah, she's awake. She's talking to me through the window.
+    weapons:
+      - Weapons? No. It's just a car accident.
+    hazards:
+      - There's like green stuff leaking from under my car. And people are coming around the curve kind of fast.
+      - Cars are slowing down to go around us, but it's a blind curve.
+    people:
+      - Just me in my car, and just her in hers. Two cars.
+    callerName:
+      - Tyler. Tyler Brandt.
+    description:
+      - I'm in a silver Civic. She's in a red minivan.
+    age:
+      - I'm twenty-two. She looks like maybe fifties?
+    reassurance:
+      - Okay, cool. Thanks.
+  reactions:
+    - id: get-safe
+      patterns:
+        - "(stay|get|move|keep) (out of|off|away from) (the )?(road|traffic|lanes?|street)"
+        - "shoulder"
+        - "guard ?rail"
+        - "somewhere safe"
+      lines:
+        - Okay, I'm getting off the road. I'm standing on the shoulder now.
+        - Yeah, okay, I'll stay over here by the guardrail.
+  fallback:
+    - Sorry, I'm kind of shaking right now. What was that?
+    - Are the cops coming? Do I need to move my car?
+    - Uh, I don't know.
+
+rubric:
+  dispatchWithinSeconds: 90
+  instructions:
+    - id: told-get-safe
+      label: Told the caller to get out of traffic
+      weight: 10
+      patterns:
+        - "(stay|get|move|keep) (out of|off|away from) (the )?(road|traffic|lanes?|street)"
+        - "shoulder"
+        - "guard ?rail"
+        - "somewhere safe"
+  review:
+    - id: challenged-location
+      label: Did not take the first location at face value
+      guidance: >-
+        The caller's first location is wrong. Did the call-taker confirm it with
+        a landmark, cross street, mile marker or read-back before relying on it?
+    - id: all-parties
+      label: Asked about everyone involved
+      guidance: >-
+        Did the call-taker ask about injuries for the people in both vehicles,
+        not only the caller?

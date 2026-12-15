@@ -1,0 +1,147 @@
+# Synthetic scenario. Any resemblance to real people or places is coincidental.
+id: cardiac-arrest
+title: Husband collapsed after shoveling snow
+teaser: An older woman, very upset, calling from a house phone.
+severity: critical
+difficulty: hard
+callerBehavior: Frantic, needs step-by-step direction
+license: CC-BY-4.0
+
+caller:
+  name: Margaret "Peg" Olson
+  persona: >-
+    Sixty-eight. Her husband Walt, seventy-one, came in from shoveling the
+    driveway and collapsed in the living room. She is terrified and keeps
+    calling his name, but she will do exactly what she is told if the
+    instructions are clear and simple.
+  speechStyle: >-
+    High-pitched and fast at first. Asks "what do I do?" repeatedly. Counts out
+    loud once she is doing compressions.
+  notes: >-
+    Walt is unresponsive and has agonal breathing: an occasional snoring gasp.
+    If asked whether he is breathing, describe the sound rather than saying yes
+    or no. She does not know CPR unless she is told how.
+
+situation: >-
+  Walter Olson, 71, with a known heart condition, collapsed on the living room
+  floor just inside the front door of 418 Juniper Court, Millbrook (the blue
+  house at the end of the circle, off Elm Road). He is on his back, still in his
+  coat, unresponsive, with occasional gasping breaths. His wife Margaret is the
+  only other person home. The front door is unlocked.
+
+facts:
+  location:
+    address: 418 Juniper Court
+    city: Millbrook
+    notes: Blue house at the end of the circle, off Elm Road
+    matchTokens: ["418", "juniper"]
+  callback: 555-555-0187
+  incidentTypes: [CARDIAC_ARREST]
+  priority: 1
+  patients: 1
+  hazards: []
+
+script:
+  lines:
+    greeting:
+      - Please help me, my husband just collapsed! He's not answering me!
+    location:
+      - 418 Juniper Court! In Millbrook! Please hurry!
+      - 418 Juniper Court, it's the blue house at the end of the circle.
+    verifyLocation:
+      - Yes, 418 Juniper Court. Off of Elm Road. The blue house at the end.
+    nature:
+      - Walt came in from shoveling and he just fell down. He's on the floor and he won't answer me!
+    callback:
+      - 555-555-0187. That's the house phone. Please, he's not answering me.
+    injuries:
+      - He hit the floor hard, I don't see any blood. He just won't wake up!
+    breathing:
+      - He's... he's making this snoring sound, like a gasp every few seconds. Is that breathing? I don't know!
+      - Not like normal. Just that gasping sound, every so often.
+    conscious:
+      - No! I'm shaking him and yelling his name and he doesn't do anything!
+      - No, his eyes are half open but he's not looking at me.
+    weapons:
+      - What? No, no, nothing like that. Please, it's my husband!
+    hazards:
+      - No, it's just us in the house. The front door's unlocked.
+    people:
+      - It's just me and him. Our son lives in town but he's not here.
+    callerName:
+      - Margaret Olson. Peg. He's Walt, Walter Olson.
+    description:
+      - He's on the living room floor, right by the front door. He still has his coat on.
+    age:
+      - He's seventy-one. He has a heart condition, he takes pills for it.
+    reassurance:
+      - Okay. Okay. What do I do? Tell me what to do.
+  reactions:
+    - id: cpr
+      patterns:
+        - "push (hard|down|fast)"
+        - "compress"
+        - "\\bcpr\\b"
+        - "center of (his|the) chest"
+        - "heel of your hand"
+      lines:
+        - Okay... okay, I'm pushing. Like this? One, two, three, four...
+        - I'm doing it, I'm doing it. He's still not waking up!
+    - id: position
+      patterns:
+        - "on his back"
+        - "flat on the floor"
+        - "(roll|lay|turn) him"
+      lines:
+        - He's already on his back on the floor. Okay.
+    - id: keep-going
+      patterns:
+        - "keep (going|pushing)"
+        - "don'?t stop"
+        - "faster"
+        - "harder"
+        - "count"
+      lines:
+        - Twenty-one, twenty-two, twenty-three... my arms are getting tired.
+        - I'm not stopping. Please tell me they're close.
+  fallback:
+    - Walt! Walt! He's still not waking up!
+    - What do I do? Please tell me what to do!
+    - Are they coming? How long?
+
+rubric:
+  dispatchWithinSeconds: 60
+  instructions:
+    - id: asked-awake
+      label: Asked whether he is awake or responding
+      weight: 5
+      patterns:
+        - "conscious"
+        - "awake"
+        - "respond"
+        - "wake (him|up)"
+    - id: asked-breathing
+      label: Asked whether he is breathing normally
+      weight: 5
+      patterns:
+        - "breath"
+    - id: started-cpr
+      label: Gave CPR instructions
+      weight: 15
+      patterns:
+        - "push (hard|down|fast)"
+        - "compress"
+        - "\\bcpr\\b"
+        - "center of (his|the) chest"
+  review:
+    - id: recognized-gasping
+      label: Recognized that gasping is not normal breathing
+      guidance: >-
+        The caller describes snoring or gasping sounds. Did the call-taker
+        treat that as not breathing normally and move to compressions without
+        delay, rather than accepting it as breathing?
+    - id: clear-instructions
+      label: Gave clear, repeatable instructions
+      guidance: >-
+        Instructions should be short, concrete and repeated as needed, with
+        encouragement to keep going until help arrives.

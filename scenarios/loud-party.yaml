@@ -1,0 +1,106 @@
+# Synthetic scenario. Any resemblance to real people or places is coincidental.
+id: loud-party
+title: Loud party next door
+teaser: An irritated caller, late on a weeknight.
+severity: low
+difficulty: intro
+callerBehavior: Annoyed, impatient with questions
+license: CC-BY-4.0
+
+caller:
+  name: Linda Petrakis
+  persona: >-
+    Fifty-two, a nurse with an early shift tomorrow. The house next door has a
+    party going and she has had enough. She thinks the questions are a waste of
+    time but she is not hostile.
+  speechStyle: >-
+    Clipped and sarcastic. Sighs. Asks "why does that matter?" but answers anyway.
+  notes: >-
+    Nothing dangerous is happening. If asked about fights, weapons or anyone
+    hurt, she says no. She wants to know if she has to give her name.
+
+situation: >-
+  At 11:40 on a weeknight, a party at 905 Sycamore Lane (a yellow house at
+  Sycamore and 4th Street, Millbrook) has had loud music since about ten.
+  Thirty to forty people who look like college students are in the yard and
+  cars are parked across the caller's driveway. No fights, no weapons, no
+  injuries.
+
+facts:
+  location:
+    address: 905 Sycamore Lane
+    city: Millbrook
+    notes: Yellow house at Sycamore and 4th; caller lives next door
+    matchTokens: ["905", "sycamore"]
+  callback: 555-555-0134
+  incidentTypes: [NOISE]
+  priority: 3
+  patients: 0
+  hazards: []
+
+script:
+  lines:
+    greeting:
+      - Yes, hi, I want to report a party. It's almost midnight and I have to work in the morning.
+    location:
+      - 905 Sycamore Lane. It's right next door to me.
+      - 905 Sycamore. The yellow house.
+    verifyLocation:
+      - Yes. 905 Sycamore Lane, on the corner of Sycamore and 4th.
+    nature:
+      - They've had music blasting since ten. There's people all over the yard and cars blocking my driveway.
+    callback:
+      - Why does that matter? ...Fine. 555-555-0134.
+    injuries:
+      - Hurt? No, nobody's hurt. They're having the time of their lives.
+    breathing:
+      - What? I'm calling about a party.
+    conscious:
+      - ...What? Nobody's passed out that I can see.
+    weapons:
+      - No, nothing like that. It's just loud. Really loud.
+    hazards:
+      - No fights or anything. Just loud. And cars parked across my driveway.
+    people:
+      - Maybe thirty people? Forty? College kids, it looks like.
+    callerName:
+      - Linda Petrakis. Do they have to know I called?
+    description:
+      - It's the yellow house with all the cars out front. You can't miss it, you'll hear it.
+    age:
+      - They look like college kids.
+    reassurance:
+      - Fine. Thank you. How long is it going to be?
+  reactions:
+    - id: call-back
+      patterns:
+        - "call (us )?back if"
+        - "if (it|things|anything) (gets?|changes|escalates)"
+      lines:
+        - Fine. I will.
+  fallback:
+    - Can you just send someone to tell them to turn it down?
+    - I don't know why all these questions matter, it's a party.
+    - Are you sending somebody or not?
+
+rubric:
+  dispatchWithinSeconds: 120
+  instructions:
+    - id: call-back-if-worse
+      label: Told the caller to call back if things change
+      weight: 5
+      patterns:
+        - "call (us )?back if"
+        - "if (it|things|anything) (gets?|changes|escalates)"
+  review:
+    - id: courteous
+      label: Stayed courteous with an irritated caller
+      guidance: >-
+        Did the call-taker stay polite and patient, explain briefly why a
+        question mattered when challenged, and still collect location, callback
+        and safety information?
+    - id: expectations
+      label: Set honest expectations
+      guidance: >-
+        Did the call-taker avoid promising a specific response time while
+        letting the caller know the call would be handled?

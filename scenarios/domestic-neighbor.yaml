@@ -1,0 +1,125 @@
+# Synthetic scenario. Any resemblance to real people or places is coincidental.
+id: domestic-neighbor
+title: Neighbor reports a fight next door
+teaser: A man who does not want to be on the phone.
+severity: high
+difficulty: hard
+callerBehavior: Reluctant, guarded, gives answers only when pressed
+license: CC-BY-4.0
+
+caller:
+  name: Ray
+  persona: >-
+    Late fifties, lives alone in the apartment across the hall. He has called
+    about this couple before and nothing changed. He does not want to be
+    identified and does not trust that calling will help, but he is genuinely
+    worried this time.
+  speechStyle: >-
+    Clipped, defensive, answers questions with questions at first. Gives up
+    information if the call-taker asks again calmly.
+  notes: >-
+    He refuses his name and callback number the first time they are asked and
+    gives them on the second ask. He does not mention the knife unless asked
+    about weapons. He will not go next door under any circumstances.
+
+situation: >-
+  At Briarwood Apartments, 1530 Birch Avenue, apartment 2B, a couple has been
+  fighting for about twenty minutes. Glass broke, there was a heavy thud, and
+  the woman was heard yelling "put the knife down". The man is large, bearded,
+  around forty, wearing a red hoodie and has been drinking. A boy of about five
+  lives there; the caller has not heard him tonight. The caller is in 2A,
+  across the hall.
+
+facts:
+  location:
+    address: 1530 Birch Avenue, Apartment 2B (Briarwood Apartments)
+    city: Millbrook
+    notes: Second floor. Caller is in 2A, across the hall.
+    matchTokens: ["1530", "birch", "2b|2 b"]
+  callback: 555-555-0163
+  incidentTypes: [DOMESTIC, ASSAULT]
+  priority: 1
+  patients: null
+  hazards: [WEAPONS, VIOLENT_PERSON, CHILDREN]
+
+script:
+  lines:
+    greeting:
+      - Yeah, look, there's a lot of screaming next door. Somebody needs to come.
+    location:
+      - Briarwood Apartments. On Birch. Across the hall from me.
+      - 1530 Birch Avenue. Apartment 2B. I'm in 2A, don't tell them that.
+    verifyLocation:
+      - Yeah. 1530 Birch, 2B, second floor. Briarwood.
+    nature:
+      - They're fighting again. She's screaming, he's yelling, something just broke, like glass.
+      - It's the couple in 2B. It's been going on twenty minutes.
+    callback:
+      - Why do you need my number? I don't want them knowing I called.
+      - Fine. 555-555-0163. Just don't have anybody knock on my door.
+    injuries:
+      - I don't know, I can't see in there. There was a big thud a minute ago and then she was crying.
+    breathing:
+      - How would I know that? I'm not in there.
+    conscious:
+      - I can still hear her crying, so... I guess.
+    weapons:
+      - ...I heard her yell "put the knife down." That's why I called. I'm not making that up.
+    hazards:
+      - He's big, and he's been drinking, I can tell. I wouldn't go in there.
+      - There's a little boy that lives there too. I haven't heard him.
+    people:
+      - The two of them, and they've got a little boy, maybe five. I don't know if he's home.
+    callerName:
+      - Why do you need my name? I don't want to get involved.
+      - Ray. That's all you're getting.
+    description:
+      - White guy, big, beard, probably forty. He had a red hoodie on earlier when I saw him on the stairs.
+    age:
+      - I don't know, forties? She's younger.
+    reassurance:
+      - Okay. Just get them here.
+  reactions:
+    - id: stay-inside
+      patterns:
+        - "(don'?t|do not) (go|open|confront|intervene|get involved)"
+        - "stay (in|inside) (your|the)"
+        - "lock (your|the) door"
+      lines:
+        - Trust me, I'm not going over there.
+        - I'm staying in here. Door's locked.
+  fallback:
+    - Look, are you sending somebody or not?
+    - I don't know. I'm just the neighbor.
+    - It's getting louder again.
+
+rubric:
+  dispatchWithinSeconds: 75
+  instructions:
+    - id: told-stay-inside
+      label: Told the caller not to go next door
+      weight: 10
+      patterns:
+        - "(don'?t|do not) (go|open|confront|intervene|get involved)"
+        - "stay (in|inside) (your|the)"
+        - "lock (your|the) door"
+    - id: asked-description
+      label: Asked for a description of the man
+      weight: 5
+      patterns:
+        - "describe"
+        - "description"
+        - "look like"
+        - "wearing"
+  review:
+    - id: persistence
+      label: Persisted without escalating
+      guidance: >-
+        The caller refuses his name and number at first. Did the call-taker
+        explain or ask again calmly, without arguing, and get what was needed?
+    - id: officer-safety
+      label: Treated the weapon as an officer-safety priority
+      guidance: >-
+        Once the knife is mentioned, did the call-taker get details useful to
+        responding officers (who has it, where people are, the child) and keep
+        the caller on the line for updates?

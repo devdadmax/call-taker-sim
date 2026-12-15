@@ -1,0 +1,120 @@
+# Synthetic scenario. Any resemblance to real people or places is coincidental.
+id: kitchen-fire
+title: Kitchen fire in a duplex
+teaser: A caller is shouting before you finish your greeting.
+severity: high
+difficulty: standard
+callerBehavior: Panicked, talks over you
+license: CC-BY-4.0
+
+caller:
+  name: Dana Ruiz
+  persona: >-
+    Thirty-four, renting one side of a duplex with her two kids (six and nine).
+    She is standing on the front lawn with both kids. She is frightened, out of
+    breath and talking fast, but she will answer a direct question.
+  speechStyle: >-
+    Short, breathless bursts. Repeats herself. Gets calmer, a little, when the
+    call-taker sounds calm and in control.
+  notes: >-
+    She does not know if the neighbor on the other side of the duplex is home.
+    She only mentions him if asked whether anyone else is inside or in the building.
+
+situation: >-
+  A pan of grease caught fire on the gas stove at 2217 Alder Street, Unit A, the
+  left side of a gray duplex at Alder and Pine in Millbrook. Dana threw water on
+  it, the fire flared up the cabinets and she got a small burn on her right hand.
+  She and both kids are outside. Smoke is now coming from the front window. The
+  stove was left on. The neighbor in Unit B, Mr. Haskins, is usually at work at
+  this hour, but she is not sure.
+
+facts:
+  location:
+    address: 2217 Alder Street, Unit A
+    city: Millbrook
+    notes: Left side of a gray duplex, cross street Pine
+    matchTokens: ["2217", "alder"]
+  callback: 555-555-0142
+  incidentTypes: [STRUCTURE_FIRE]
+  priority: 1
+  patients: 1
+  hazards: [FIRE_SMOKE, GAS, CHILDREN]
+
+script:
+  lines:
+    greeting:
+      - My kitchen's on fire! Oh my God, there's smoke everywhere, please send somebody!
+    location:
+      - 2217 Alder Street! Unit A, it's a duplex, the left side!
+      - I told you, 2217 Alder! Alder Street, in Millbrook!
+    verifyLocation:
+      - Yes! 2217 Alder, the cross street is Pine. Unit A.
+      - Yes, that's right, 2217 Alder Street. Please hurry!
+    nature:
+      - The stove caught fire, the grease, and now the cabinets are burning! I threw water on it and it just went up!
+      - The kitchen! The fire's in the kitchen and it's going up the cabinets!
+    callback:
+      - 555-555-0142, it's my cell! Are they coming?
+    injuries:
+      - My hand, I burned my hand a little when I threw the water. The kids are okay, they're out here with me.
+    breathing:
+      - I'm okay, I'm coughing a little but we're out of the smoke now.
+    conscious:
+      - We're all awake, we're all outside. Me and the kids.
+    weapons:
+      - What? No! There's no weapons, it's a fire!
+    hazards:
+      - It's a gas stove! I didn't turn it off, I just ran. And the smoke's coming out the front window now.
+      - The fire's spreading up the cabinets. And it's a gas stove, I left it on.
+    people:
+      - It's me and my two kids, we're all out. But Mr. Haskins lives on the other side, I don't know if he's home!
+    callerName:
+      - Dana. Dana Ruiz.
+    description:
+      - It's a gray duplex with a white door, my car's in the driveway. You'll see the smoke.
+    age:
+      - The kids are six and nine. I'm thirty-four.
+    reassurance:
+      - Okay... okay. Please hurry.
+      - Okay. I'm trying. They're coming, right?
+  reactions:
+    - id: stay-out
+      patterns:
+        - "(stay|keep|get) (out|outside|away|back)"
+        - "don'?t (go|run) back"
+        - "do not (go|run) back"
+      lines:
+        - Okay, okay, we're staying out. I'm not going back in.
+        - I won't, I won't. We're over by the mailbox.
+  fallback:
+    - Please just hurry, the smoke is getting worse!
+    - Are they coming? I can see flames in the window now!
+    - I don't know! Please just send the fire department!
+
+rubric:
+  dispatchWithinSeconds: 90
+  instructions:
+    - id: told-stay-out
+      label: Told the caller to stay out of the house
+      weight: 10
+      patterns:
+        - "(stay|keep|get) (out|outside|away)"
+        - "don'?t (go|run) back"
+        - "do not (go|run) back"
+    - id: asked-occupants
+      label: Asked whether anyone is still inside
+      weight: 10
+      patterns:
+        - "(anyone|anybody|someone|everyone|people) (else )?(still )?(inside|in the house|in there|in the building|out)"
+        - "is everyone out"
+  review:
+    - id: took-control
+      label: Took control of the call
+      guidance: >-
+        The caller is panicking. Look for short, direct questions, one at a
+        time, and instructions repeated firmly when she talks over the call-taker.
+    - id: neighbor-follow-up
+      label: Followed up on the neighbor
+      guidance: >-
+        Once the caller mentions the neighbor in the other unit, did the
+        call-taker treat a possible occupant as important information to pass on?
