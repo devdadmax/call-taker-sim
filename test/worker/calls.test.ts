@@ -150,6 +150,18 @@ describe("working a call", () => {
     expect(res.body.reply.at).toBeGreaterThanOrEqual(res.body.heard.at);
   });
 
+  it("keeps a CAD update that arrives while the caller is answering", async () => {
+    const callId = await startCall("loud-party");
+    const cad = { ...emptyCad(), location: "905 Sycamore Ln" };
+    await Promise.all([
+      api("POST", `/api/calls/${callId}/say`, { text: "Where are you?" }),
+      api("PUT", `/api/calls/${callId}/cad`, { cad }),
+    ]);
+    const res = await api("GET", `/api/calls/${callId}`);
+    expect(res.body.call.cad.location).toBe("905 Sycamore Ln");
+    expect(res.body.call.transcript).toHaveLength(2);
+  });
+
   it("keeps the first dispatch time when dispatch is pressed again", async () => {
     const callId = await startCall("loud-party");
     const first = await api("POST", `/api/calls/${callId}/dispatch`, { cad: emptyCad() });

@@ -76,6 +76,12 @@ export class CallSession extends DurableObject<AppEnv> {
   /** True while waiting on the caller provider; a second message in that window is rejected. */
   private busy = false;
   private readonly config: AppConfig;
+  /**
+   * The one live copy of this call's state. Every method mutates this object,
+   * so a CAD autosave that lands while a caller reply is pending can't be
+   * overwritten by the reply's save.
+   */
+  private cached: CallData | undefined;
 
   constructor(ctx: DurableObjectState, env: AppEnv) {
     super(ctx, env);
@@ -271,6 +277,7 @@ export class CallSession extends DurableObject<AppEnv> {
   }
 
   override async alarm(): Promise<void> {
+    this.cached = undefined;
     await this.ctx.storage.deleteAll();
   }
 
@@ -315,10 +322,12 @@ export class CallSession extends DurableObject<AppEnv> {
   }
 
   private async load(): Promise<CallData | undefined> {
-    return this.ctx.storage.get<CallData>(KEY);
+    this.cached ??= await this.ctx.storage.get<CallData>(KEY);
+    return this.cached;
   }
 
   private async save(data: CallData): Promise<void> {
+    this.cached = data;
     await this.ctx.storage.put(KEY, data);
   }
 
