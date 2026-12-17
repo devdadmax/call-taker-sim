@@ -106,6 +106,9 @@ main:focus {
   color: var(--muted);
   font-size: 0.85rem;
 }
+.site-footer p {
+  margin: 0.25rem 0;
+}
 
 h1,
 h2,

@@ -6,8 +6,27 @@
     <title>Call-Taker Sim: 911 call-taking practice</title>
     <meta
       name="description"
-      content="Practice taking a 911 call: a simulated caller, a CAD entry form and a scorecard. Practice only, not certified training."
+      content="Practice taking a 911 call in your browser: a scripted caller, a CAD entry form and a published scorecard. Practice only, not certified training."
     />
+    <link rel="canonical" href="https://calltaker.hardenwallace.dev/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#11151a" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Call-Taker Sim" />
+    <meta property="og:title" content="Call-Taker Sim: 911 call-taking practice" />
+    <meta
+      property="og:description"
+      content="Work a simulated 911 call by typing while you fill in a CAD entry, then get a scorecard. Practice only, not certified training."
+    />
+    <meta property="og:url" content="https://calltaker.hardenwallace.dev/" />
+    <meta property="og:image" content="https://calltaker.hardenwallace.dev/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Call-Taker Sim: practice taking a 911 call. Practice only, not certified training."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="stylesheet" href="/styles.css" />
     <script type="module" src="/app.js"></script>
   </head>
@@ -30,10 +49,16 @@
     <main id="app" tabindex="-1">
       <noscript>Call-Taker Sim needs JavaScript to run the practice line.</noscript>
     </main>
-    <footer class="site-footer">
+    <footer class="site-footer" id="site-footer">
       <p>
         Synthetic scenarios, generic checklists. Transcripts and scores are stored without names or
         IP addresses.
+      </p>
+      <p>
+        Built by Harden Wallace.
+        <a href="https://hardenwallace.dev/projects/call-taker-sim">About this project</a>
+        &middot;
+        <a href="https://github.com/devdadmax/call-taker-sim">Source on GitHub</a>
       </p>
     </footer>
   </body>

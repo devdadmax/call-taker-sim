@@ -16,6 +16,19 @@ test("home page lists calls and always shows the practice disclaimer", async ({ 
   await expect(page.locator("#caller-note")).not.toContainText("language model");
 });
 
+test("the footer credits the project and links to its source", async ({ page }) => {
+  await page.goto("/");
+  const footer = page.locator("#site-footer");
+  await expect(footer.getByRole("link", { name: "About this project" })).toHaveAttribute(
+    "href",
+    "https://hardenwallace.dev/projects/call-taker-sim",
+  );
+  await expect(footer.getByRole("link", { name: "Source on GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/devdadmax/call-taker-sim",
+  );
+});
+
 test("the scoring rubric is published", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "See how calls are scored." }).click();

@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /api/
+Allow: /
+
+Sitemap: https://calltaker.hardenwallace.dev/sitemap.xml
