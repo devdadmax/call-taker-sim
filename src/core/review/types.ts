@@ -46,7 +46,7 @@ export class SkippedReviewer implements RubricReviewer {
   readonly name = "none";
 
   constructor(
-    private readonly note = "Rubric review is turned off. These items are for self-review.",
+    private readonly note = "These items are not scored. Use them to review your own call against the guidance.",
   ) {}
 
   async review({ scenario }: { scenario: Scenario }): Promise<ReviewResult> {

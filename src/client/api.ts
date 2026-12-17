@@ -28,6 +28,14 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const data = (await res.json().catch(() => null)) as unknown;
   if (!res.ok) {
     const err = (data as ApiError | null)?.error;
+    if (!err && res.status === 429) {
+      // A 429 without this API's JSON error body came from the platform, not the app.
+      throw new ApiRequestError(
+        429,
+        "busy",
+        "The practice line is at capacity right now. Please try again later.",
+      );
+    }
     throw new ApiRequestError(
       res.status,
       err?.code ?? "error",
@@ -38,18 +46,35 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 }
 
 export const api = {
-  scenarios: () => request<{ scenarios: ScenarioSummary[] }>("GET", "/api/scenarios"),
+  scenarios: () =>
+    request<{ scenarios: ScenarioSummary[]; caller: PublicCall["provider"] }>(
+      "GET",
+      "/api/scenarios",
+    ),
   rubric: () =>
-    request<{ checks: CheckDefinition[]; bands: Record<string, string> }>("GET", "/api/rubric"),
+    request<{ checks: CheckDefinition[]; bands: Record<string, string>; modelReview: boolean }>(
+      "GET",
+      "/api/rubric",
+    ),
   startCall: (scenarioId: string) =>
     request<{ call: PublicCall }>("POST", "/api/calls", { scenarioId }),
   getCall: (callId: string) => request<{ call: PublicCall }>("GET", `/api/calls/${callId}`),
-  say: (callId: string, text: string) =>
+  say: (callId: string, text: string, cad?: CadEntry) =>
     request<{ heard: Turn; reply: Turn; elapsedMs: number }>("POST", `/api/calls/${callId}/say`, {
       text,
+      cad,
     }),
   saveCad: (callId: string, cad: CadEntry) =>
     request<{ cad: CadEntry }>("PUT", `/api/calls/${callId}/cad`, { cad }),
+  /** Fire-and-forget save that survives the page unloading. */
+  saveCadOnExit: (callId: string, cad: CadEntry) => {
+    void fetch(`/api/calls/${callId}/cad`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ cad }),
+      keepalive: true,
+    }).catch(() => {});
+  },
   dispatch: (callId: string, cad: CadEntry) =>
     request<{ dispatchedAtMs: number }>("POST", `/api/calls/${callId}/dispatch`, { cad }),
   hangUp: (callId: string, cad: CadEntry) =>

@@ -8,7 +8,11 @@ import { clock } from "../format";
 import type { Cleanup } from "../main";
 import { navigate } from "../main";
 
-const SAVE_DELAY_MS = 600;
+/**
+ * Autosave waits for a pause in typing. It only exists so a reload doesn't
+ * lose the CAD entry: every message, dispatch and hang-up carries the entry too.
+ */
+const SAVE_DELAY_MS = 2500;
 const HANGUP_CONFIRM_MS = 4000;
 
 function cadForm(): HTMLFormElement {
@@ -187,6 +191,9 @@ export async function renderCall(
 
   const timers: number[] = [];
   let saveTimer: number | undefined;
+  /** The CAD entry the server has, as JSON, so unchanged entries are not re-sent. */
+  let savedCad = "";
+  let autosaveOn = true;
   let hangupArmed: number | undefined;
   let clockOffset = 0;
 
@@ -311,6 +318,7 @@ export async function renderCall(
     }
     log.replaceChildren(...c.transcript.map(turnItem));
     fillCad(form, c.cad);
+    savedCad = JSON.stringify(readCad(form));
     if (c.dispatchedAtMs !== null) markDispatched(c.dispatchedAtMs);
     startClock();
     message.focus();
@@ -323,21 +331,54 @@ export async function renderCall(
     dispatchButton.textContent = "Dispatched";
   };
 
+  const setCadStatus = (text: string) => {
+    if (cadStatus) cadStatus.textContent = text;
+  };
+
+  /** Notes that the server now has `cad`, unless the form changed again since. */
+  const markSaved = (sent: string) => {
+    savedCad = sent;
+    if (JSON.stringify(readCad(form)) === sent) {
+      window.clearTimeout(saveTimer);
+      setCadStatus("Saved");
+    }
+  };
+
   const saveCadSoon = () => {
     if (!call) return;
     window.clearTimeout(saveTimer);
-    if (cadStatus) cadStatus.textContent = "Unsaved changes";
+    if (JSON.stringify(readCad(form)) === savedCad) {
+      setCadStatus("Saved");
+      return;
+    }
+    setCadStatus("Unsaved changes");
+    if (!autosaveOn) return;
     saveTimer = window.setTimeout(async () => {
       if (!call) return;
+      const cad = readCad(form);
+      const sent = JSON.stringify(cad);
+      if (sent === savedCad) return setCadStatus("Saved");
       try {
-        await api.saveCad(call.callId, readCad(form));
-        if (cadStatus) cadStatus.textContent = "Saved";
+        await api.saveCad(call.callId, cad);
+        markSaved(sent);
       } catch (err) {
-        if (cadStatus) cadStatus.textContent = "Not saved";
+        setCadStatus("Not saved");
+        if (err instanceof ApiRequestError && err.code === "cad_limit") autosaveOn = false;
         showError(err);
       }
     }, SAVE_DELAY_MS);
   };
+
+  /** Sends unsaved CAD changes right away, for when the page is going away. */
+  const flushCad = () => {
+    window.clearTimeout(saveTimer);
+    if (!call || call.status !== "active" || !autosaveOn) return;
+    const cad = readCad(form);
+    if (JSON.stringify(cad) === savedCad) return;
+    api.saveCadOnExit(call.callId, cad);
+    savedCad = JSON.stringify(cad);
+  };
+  window.addEventListener("pagehide", flushCad);
 
   answerButton.addEventListener("click", async () => {
     answerButton.disabled = true;
@@ -363,8 +404,10 @@ export async function renderCall(
     sendButton.disabled = true;
     typing.hidden = false;
     log.scrollTop = log.scrollHeight;
+    const cad = readCad(form);
     try {
-      const { heard, reply } = await api.say(call.callId, text);
+      const { heard, reply } = await api.say(call.callId, text, cad);
+      markSaved(JSON.stringify(cad));
       // Use the server's timestamp so the transcript matches the scorecard.
       pending.replaceWith(turnItem(heard));
       log.append(turnItem(reply));
@@ -393,8 +436,10 @@ export async function renderCall(
   dispatchButton.addEventListener("click", async () => {
     if (!call) return;
     dispatchButton.disabled = true;
+    const cad = readCad(form);
     try {
-      const { dispatchedAtMs } = await api.dispatch(call.callId, readCad(form));
+      const { dispatchedAtMs } = await api.dispatch(call.callId, cad);
+      markSaved(JSON.stringify(cad));
       markDispatched(dispatchedAtMs);
     } catch (err) {
       dispatchButton.disabled = false;
@@ -420,6 +465,7 @@ export async function renderCall(
     window.clearTimeout(saveTimer);
     try {
       const { attemptId } = await api.hangUp(call.callId, readCad(form));
+      call = { ...call, status: "ended" };
       navigate(`#/attempt/${attemptId}`);
     } catch (err) {
       hangupButton.disabled = false;
@@ -443,9 +489,10 @@ export async function renderCall(
   if (call) goLive(call);
 
   return () => {
+    flushCad();
     timers.forEach((t) => window.clearInterval(t));
-    window.clearTimeout(saveTimer);
     window.clearTimeout(hangupArmed);
     window.removeEventListener("keydown", onKey);
+    window.removeEventListener("pagehide", flushCad);
   };
 }

@@ -3,7 +3,7 @@ import { h } from "../dom";
 
 export async function renderRubric(root: HTMLElement): Promise<void> {
   root.replaceChildren(h("p", { class: "loading" }, "Loading..."));
-  const { checks, bands } = await api.rubric();
+  const { checks, bands, modelReview } = await api.rubric();
   root.replaceChildren(
     h(
       "section",
@@ -51,7 +51,10 @@ export async function renderRubric(root: HTMLElement): Promise<void> {
       h(
         "p",
         { class: "muted" },
-        "Softer skills (staying calm, taking control, persistence with a reluctant caller) are listed as review items on each scorecard. When model review is turned on they get an advisory rating; they never change the score.",
+        "Softer skills (staying calm, taking control, persistence with a reluctant caller) are listed as review items on each scorecard. ",
+        modelReview
+          ? "They get an advisory rating from a language model, shown beside the score; they never change it."
+          : "They are not scored: use them to review your own call against the guidance.",
       ),
       h("p", {}, h("a", { class: "button", href: "#/" }, "Back to calls")),
     ),

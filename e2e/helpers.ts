@@ -1,5 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 
+/** A stable private address per test id, sent as cf-connecting-ip to the local Worker. */
+export function clientAddress(testId: string): string {
+  let hash = 0;
+  for (const ch of testId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return `10.${(hash >>> 16) & 255}.${(hash >>> 8) & 255}.${hash & 255}`;
+}
+
 export async function answer(page: Page, scenarioId: string): Promise<void> {
   await page.goto(`/#/call/${scenarioId}`);
   await page.getByRole("button", { name: "Answer" }).click();

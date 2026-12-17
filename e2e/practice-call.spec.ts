@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { answer, hangUp, say } from "./helpers";
+import { answer, clientAddress, hangUp, say } from "./helpers";
+
+// Each test is its own client, as far as the per-client rate limits are concerned.
+test.beforeEach(async ({ page }, testInfo) => {
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": clientAddress(testInfo.testId) });
+});
 
 test("home page lists calls and always shows the practice disclaimer", async ({ page }) => {
   await page.goto("/");
@@ -7,6 +12,8 @@ test("home page lists calls and always shows the practice disclaimer", async ({ 
   await expect(page.locator(".call-card")).toHaveCount(5);
   // Teasers must not give the call away.
   await expect(page.locator(".call-list")).not.toContainText("fire");
+  await expect(page.locator("#caller-note")).toContainText("The caller is scripted");
+  await expect(page.locator("#caller-note")).not.toContainText("language model");
 });
 
 test("the scoring rubric is published", async ({ page }) => {
@@ -47,7 +54,7 @@ test("a well-run structure fire call scores as a strong call", async ({ page }) 
   await expect(page.locator("#score")).toHaveText("100");
   await expect(page.locator("#band")).toHaveText("Strong call");
   await expect(page.locator('[data-check="location-first"] .pill')).toHaveText("Pass");
-  await expect(page.locator("#review-note")).toContainText("turned off");
+  await expect(page.locator("#review-note")).toContainText("not scored");
 });
 
 test("hanging up straight away scores as needs work and explains why", async ({ page }) => {
@@ -76,6 +83,23 @@ test("reloading mid-call restores the transcript, CAD entry and clock", async ({
   await page.reload();
   await expect(page.locator("#call-status")).toHaveText("On call");
   await expect(page.locator("#transcript .turn")).toHaveCount(2);
+  await expect(page.getByLabel("Location", { exact: true })).toHaveValue("905 Sycamore Ln");
+});
+
+test("CAD changes ride along with messages instead of separate autosaves", async ({ page }) => {
+  const saves: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().endsWith("/cad")) saves.push(req.method());
+  });
+  await answer(page, "loud-party");
+  await page.getByLabel("Location", { exact: true }).fill("905 Sycamore Ln");
+  await say(page, "911, what is the address of your emergency?");
+  await expect(page.locator("#cad-status")).toHaveText("Saved");
+  // Past the autosave delay: nothing left to save, so nothing is sent.
+  await page.waitForTimeout(3000);
+  expect(saves).toEqual([]);
+
+  await page.reload();
   await expect(page.getByLabel("Location", { exact: true })).toHaveValue("905 Sycamore Ln");
 });
 

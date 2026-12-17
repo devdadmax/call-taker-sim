@@ -5,7 +5,7 @@ const DIFFICULTY: Record<string, string> = { intro: "Intro", standard: "Standard
 
 export async function renderHome(root: HTMLElement): Promise<void> {
   root.replaceChildren(h("p", { class: "loading" }, "Loading calls..."));
-  const { scenarios } = await api.scenarios();
+  const { scenarios, caller } = await api.scenarios();
 
   root.replaceChildren(
     h(
@@ -22,6 +22,13 @@ export async function renderHome(root: HTMLElement): Promise<void> {
         { class: "muted" },
         "Each call is graded on the same published checks: location first, location verified, callback number, incident type, scene safety and time to dispatch, plus a few scenario-specific instructions. ",
         h("a", { href: "#/rubric" }, "See how calls are scored."),
+      ),
+      h(
+        "p",
+        { class: "muted", id: "caller-note" },
+        caller === "scripted"
+          ? "The caller is scripted: it answers from the scenario file by matching keywords in what you type, at most two questions per message. Plain, direct questions work best."
+          : "The caller is played by a language model following the scenario file, so the same call can go differently each time.",
       ),
     ),
     h(
