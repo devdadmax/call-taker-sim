@@ -23,9 +23,7 @@
     {
       "binding": "DB",
       "database_name": "call-taker-sim",
-      // PLACEHOLDER: replace with the id printed by `wrangler d1 create call-taker-sim`
-      // before deploying (see "Deploying" in README.md). Local dev and tests use this as is.
-      "database_id": "00000000-0000-4000-8000-000000000000",
+      "database_id": "79dfccc3-7bad-40ed-8019-6cda7241bd40",
       "migrations_dir": "migrations",
     },
   ],

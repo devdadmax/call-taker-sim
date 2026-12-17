@@ -36,11 +36,13 @@ describe("production wrangler.jsonc", () => {
     expect(names).toEqual(["API_LIMIT", "START_LIMIT"]);
   });
 
-  it("marks the D1 database id as a placeholder to fill in at deploy time", () => {
+  it("binds the production D1 database", () => {
     const db = rawConfig.d1_databases?.[0];
     expect(db?.binding).toBe("DB");
-    expect(db?.database_id).toBe("00000000-0000-4000-8000-000000000000");
-    expect(readFileSync(`${root}wrangler.jsonc`, "utf8")).toMatch(/PLACEHOLDER/);
+    expect(db?.database_name).toBe("call-taker-sim");
+    expect(db?.database_id).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    );
   });
 
   it("does not ship environments that could override the production vars", () => {

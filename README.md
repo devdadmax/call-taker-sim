@@ -188,7 +188,7 @@ One-time setup:
 pnpm install
 pnpm exec wrangler login
 pnpm exec wrangler d1 create call-taker-sim
-# Paste the printed database_id into wrangler.jsonc, replacing the all-zero PLACEHOLDER id.
+# For a deployment of your own, paste the printed database_id into wrangler.jsonc.
 pnpm exec wrangler d1 migrations apply DB --remote
 pnpm build:scenarios
 pnpm exec wrangler d1 execute DB --remote --file build/scenarios.sql
