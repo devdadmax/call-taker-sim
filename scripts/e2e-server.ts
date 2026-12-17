@@ -55,6 +55,8 @@ const server = spawn(
     "--persist-to",
     STATE,
     "--var",
+    "ALLOW_MODEL_CALLS:false",
+    "--var",
     "CALLER_PROVIDER:scripted",
     "--var",
     "REVIEW_PROVIDER:none",

@@ -32,6 +32,7 @@ export default defineConfig(async () => {
                 bindings: {
                   TEST_MIGRATIONS: migrations,
                   TEST_SCENARIOS: scenarios,
+                  ALLOW_MODEL_CALLS: "false",
                   CALLER_PROVIDER: "scripted",
                   REVIEW_PROVIDER: "none",
                 },

@@ -1,6 +1,9 @@
 # Copy to .dev.vars for local development. .dev.vars is ignored by git.
 # Leaving everything unset runs the free, deterministic scripted caller.
+# Model calls are billed. They stay off unless ALLOW_MODEL_CALLS is exactly "true",
+# even when a key is set. The public deployment never sets it.
 
+# ALLOW_MODEL_CALLS=true
 # CALLER_PROVIDER=anthropic
 # REVIEW_PROVIDER=anthropic
 # ANTHROPIC_API_KEY=

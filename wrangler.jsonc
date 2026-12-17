@@ -4,9 +4,16 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
+  // Production is served only from the custom domain. The zone must be on the same account.
+  "routes": [{ "pattern": "calltaker.hardenwallace.dev", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  // The UI is static and never runs the Worker: only /api/* does. Any other path that matches
+  // no file gets public/404.html from the asset server, also without running the Worker.
   "assets": {
     "directory": "./public",
     "run_worker_first": ["/api/*"],
+    "not_found_handling": "404-page",
   },
   "durable_objects": {
     "bindings": [{ "name": "CALL_SESSION", "class_name": "CallSession" }],
@@ -16,13 +23,27 @@
     {
       "binding": "DB",
       "database_name": "call-taker-sim",
-      // Placeholder for local development. Replace with a real id before deploying.
+      // PLACEHOLDER: replace with the id printed by `wrangler d1 create call-taker-sim`
+      // before deploying (see "Deploying" in README.md). Local dev and tests use this as is.
       "database_id": "00000000-0000-4000-8000-000000000000",
       "migrations_dir": "migrations",
     },
   ],
+  // Per-client limits keyed by a salted hash of the client IP. They are counted per Cloudflare
+  // location and are approximate: enough to stop one client from using up the account's shared
+  // daily request allowance. namespace_id must be unique within the Cloudflare account.
+  "ratelimits": [
+    // Every /api/* request.
+    { "name": "API_LIMIT", "namespace_id": "4301", "simple": { "limit": 120, "period": 60 } },
+    // Starting a call (POST /api/calls), checked before any database work.
+    { "name": "START_LIMIT", "namespace_id": "4302", "simple": { "limit": 6, "period": 60 } },
+  ],
+  // These are the production values: scripted caller only, no model calls of any kind.
+  // Local development can override them in .dev.vars (see .dev.vars.example).
   "vars": {
-    // "scripted" (deterministic, free) or "anthropic" (needs ANTHROPIC_API_KEY as a secret).
+    // Must be exactly "true" before any model call can happen, even if ANTHROPIC_API_KEY is set.
+    "ALLOW_MODEL_CALLS": "false",
+    // "scripted" (deterministic, free) or "anthropic" (also needs ALLOW_MODEL_CALLS and a key).
     "CALLER_PROVIDER": "scripted",
     // "none" or "anthropic". Rubric review is advisory and never changes the score.
     "REVIEW_PROVIDER": "none",
@@ -33,7 +54,9 @@
     // USD per million tokens, used only to estimate spend for the daily budget switch.
     "LLM_INPUT_USD_PER_MTOK": "2",
     "LLM_OUTPUT_USD_PER_MTOK": "10",
-    "DAILY_LLM_BUDGET_USD": "5",
+    // Estimated model spend allowed per UTC day. Zero means no model calls.
+    "DAILY_LLM_BUDGET_USD": "0",
+    // Practice calls one visitor (salted hash of the IP) can start per UTC day.
     "VISITOR_DAILY_CALL_CAP": "20",
   },
 }
