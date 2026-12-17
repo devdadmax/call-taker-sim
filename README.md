@@ -4,6 +4,9 @@ A 911 call-taking practice line in the browser. A simulated caller plays a scena
 the call by typing while you fill in a CAD entry, send the call to dispatch when you have
 enough, and hang up to get a scorecard.
 
+**Live:** <https://calltaker.hardenwallace.dev> (scripted caller; no AI model is called) ·
+[Project page](https://hardenwallace.dev/projects/call-taker-sim)
+
 > **Practice only.** This is not certified dispatcher training. It does not use or imitate any
 > proprietary dispatch protocol (no IAED, APCO or agency card sets). The checklists are generic
 > and written from scratch, and every scenario is fictional.
@@ -21,24 +24,27 @@ about where they are. Written tests can't simulate that. This can, at least in t
   (high), a domestic disturbance reported by a reluctant neighbor (high), and a cardiac arrest
   that needs CPR instructions (critical).
 - **A caller behind an interface.** The default is a deterministic scripted caller driven by the
-  scenario file. A Claude-backed caller can be switched on with environment variables. Both go
-  through the same output guard.
+  scenario file. A Claude-backed caller exists in the code and can be switched on locally with
+  environment variables; the public deployment does not use it. Both go through the same output
+  guard.
 - **A CAD entry form** with location, incident type, priority, callback number, patient count,
-  hazard flags and narrative. It autosaves, and the call survives a page reload.
+  hazard flags and narrative. The entry is sent with every message, dispatch and hang-up, and
+  autosaved after a pause in typing, so the call survives a page reload.
 - **A scorecard** built from deterministic checks over the CAD entry and the transcript, with
   evidence quoted from what you typed, a debrief of what was really going on, and soft-skill
   review items.
-- **Cost controls** for the model caller: a per-visitor daily call cap, per-call message and time
-  limits, and a daily spend budget that switches new calls to the scripted caller once it is used
-  up.
+- **Abuse and cost limits:** per-client rate limits on the API and on starting calls, a
+  per-visitor daily call cap, per-call message, autosave and time limits, a request size cap, and
+  (for the model caller) an explicit opt-in switch and a daily spend budget that switches new
+  calls to the scripted caller once it is used up.
 
 ## Architecture
 
 ```
 browser (vanilla TS, static assets)
-   │  JSON over fetch
+   │  JSON over fetch (only /api/* runs the Worker)
    ▼
-Worker (src/worker/index.ts) ── routes, validation, visitor cap, caller choice
+Worker (src/worker/index.ts) ── rate limits, routes, validation, visitor cap, caller choice
    │                         └─ D1: scenarios, attempts, visitor_usage, llm_spend
    ▼
 CallSession Durable Object (one per call)
@@ -50,8 +56,9 @@ CallSession Durable Object (one per call)
 
 - **One Durable Object per call.** It holds the scenario facts so the browser only ever sees what
   the caller says. Requests to one call are serialized, which makes turn order and dispatch
-  timing exact without locking. An alarm deletes a call's working state an hour after it ends
-  or is abandoned; the scored attempt stays in D1.
+  timing exact without locking. An alarm deletes all of a call's storage 10 minutes after
+  hang-up (the scored attempt is in D1 by then), or 30 minutes after an unfinished call started.
+  Nothing is rescheduled after that, so finished calls hold no storage and no alarms.
 - **Scenarios are YAML in `scenarios/`**, validated by a Zod schema (`src/core/scenario.ts`) and
   loaded into D1 by `pnpm db:setup`. Trainers can review and edit them without touching code.
   Each attempt records the scenario's content hash, so scores can be traced to the exact version
@@ -100,9 +107,10 @@ model versions, and a wrong mark would be hard to dispute.
 **Where a model is used.** Some things are judgment calls that keyword rules can't see: did the
 call-taker take control of a panicking caller, stay courteous with an irritated one, recognize
 that gasping is not normal breathing? Those are listed per scenario as review items. With
-`REVIEW_PROVIDER=anthropic` they get an advisory rating from Claude using structured output, with
+`ALLOW_MODEL_CALLS=true` and `REVIEW_PROVIDER=anthropic` they get an advisory rating from Claude using structured output, with
 any quoted evidence checked against the transcript verbatim. They are shown beside the score and
-never change it. With review off (the default) they are shown as self-review prompts.
+never change it. With review off (the default, and always on the public site) they are shown as
+self-review prompts.
 
 ## Running locally
 
@@ -122,18 +130,24 @@ directory for that reason.
 
 ### Using the Claude caller
 
-Copy `.dev.vars.example` to `.dev.vars` and set:
+The public deployment never calls a model. To try the model caller locally, copy
+`.dev.vars.example` to `.dev.vars` and set:
 
 ```sh
+ALLOW_MODEL_CALLS=true         # required; without it every model path stays off
 CALLER_PROVIDER=anthropic
 ANTHROPIC_API_KEY=...          # your key; never commit it
+DAILY_LLM_BUDGET_USD=5         # estimated USD per day; 0 (the default) means no model calls
 # optional
 REVIEW_PROVIDER=anthropic
 ANTHROPIC_MODEL=claude-sonnet-5-5
-DAILY_LLM_BUDGET_USD=5
 ```
 
-This makes billed API calls. The model id, review model, token prices used for the budget
+This makes billed API calls. Unless `ALLOW_MODEL_CALLS` is exactly `true`, the Worker ignores
+`CALLER_PROVIDER`, `REVIEW_PROVIDER` and `ANTHROPIC_API_KEY`: the caller is scripted, review is
+skipped and the key is never read, even if the key is stored as a secret
+(`src/worker/config.ts`, tested in `test/worker/config.test.ts` and
+`test/worker/hardening.test.ts`). The model id, review model, token prices used for the budget
 estimate, budget and visitor cap are all variables in `wrangler.jsonc`. Set
 `ANTHROPIC_REFUSAL_FALLBACK=off` for a model that does not support server-side fallback. The
 provider is swappable: implement `CallerProvider` (and optionally `RubricReviewer`) and select it
@@ -159,7 +173,76 @@ EVAL_PROVIDER=anthropic ANTHROPIC_API_KEY=... pnpm eval
 
 CI (`.github/workflows/ci.yml`) runs lint, typecheck, a check that generated Worker types are
 current, scenario validation, unit and integration tests, evals on the scripted caller, and the
-Playwright suite.
+Playwright suite. A unit test (`test/unit/deploy-config.test.ts`) fails if `wrangler.jsonc` stops
+pinning the scripted caller, review off and a zero model budget.
+
+## Deploying
+
+The public instance runs on Cloudflare's Workers Free plan at `calltaker.hardenwallace.dev`, a
+Workers custom domain on a zone in the same Cloudflare account. `wrangler.jsonc` is the
+production config: scripted caller only, no `workers.dev` or preview URLs.
+
+One-time setup:
+
+```sh
+pnpm install
+pnpm exec wrangler login
+pnpm exec wrangler d1 create call-taker-sim
+# Paste the printed database_id into wrangler.jsonc, replacing the all-zero PLACEHOLDER id.
+pnpm exec wrangler d1 migrations apply DB --remote
+pnpm build:scenarios
+pnpm exec wrangler d1 execute DB --remote --file build/scenarios.sql
+pnpm build                       # builds public/app.js, which is not committed
+pnpm exec wrangler deploy        # first deploy creates the Worker and the custom domain
+# Salt for the per-visitor hash: paste any long random value (e.g. from `openssl rand -hex 32`).
+pnpm exec wrangler secret put VISITOR_HASH_SALT
+```
+
+Later deploys are `pnpm build && pnpm exec wrangler deploy`. `pnpm exec wrangler deploy --dry-run`
+checks the config and bundle without uploading anything.
+
+`wrangler deploy` creates the `calltaker.hardenwallace.dev` custom domain and its DNS record; an
+existing DNS record for that name has to be removed first. After a scenario change, rerun
+`pnpm build:scenarios` and the `d1 execute` command. Never set `ANTHROPIC_API_KEY` or
+`ALLOW_MODEL_CALLS` on this Worker.
+
+Remote resources this creates: one Worker (`call-taker-sim`) with its custom domain, one D1
+database (`call-taker-sim`), the `CallSession` Durable Object namespace, two rate limit
+namespaces (ids `4301` and `4302`, which must not be used by another Worker on the account) and
+one secret.
+
+### Free plan budget
+
+The Workers Free plan allows 100,000 Worker requests a day for the whole account, and this
+project shares it with other Workers. Cloudflare's pricing pages (December 2026) also list, per
+day on the Free plan, 100,000 Durable Object requests (alarms included), and 5 million rows read
+and 100,000 rows written for each of D1 and Durable Object storage, with 5 GB of storage each.
+Check the current pages before relying on these figures.
+
+- **The UI is free to serve.** Only `/api/*` runs the Worker (`run_worker_first`). HTML, script,
+  styles, images, `robots.txt` and the 404 page are static assets, which don't count as Worker
+  requests. There is no polling.
+- **Requests per call (estimate).** One request each to list calls, start, dispatch, hang up and
+  load the scorecard, plus one per message. The CAD entry travels with each message, so a
+  separate autosave is sent only when the entry changed and the trainee then stops typing for
+  2.5 seconds without sending a message. A typical call of about 15 messages and a few
+  autosaves comes to roughly **20 to 25 Worker requests** and a similar number of Durable
+  Object requests (each call to the call's object, plus one alarm). A call is capped at 40 messages and 60 autosaves, about **110 requests**
+  at most.
+- **Storage rows per call (estimate).** D1, from the row counts local D1 reports for each query:
+  about 14 rows read and 5 rows written per call (listing calls, the visitor cap and storing the
+  attempt, which is about 5 KB for a short call). Durable Object storage: one row written per
+  message, autosave and dispatch, plus a few for start, the two alarms and the final delete,
+  so roughly 25 for a typical call. Finished calls keep no Durable Object storage.
+- **What that allows (estimate).** If this project gets a quarter of the account's Worker
+  requests (25,000 a day), that is about 1,000 typical calls a day. Worker requests run out
+  well before D1 or Durable Object rows do.
+- **Per-client bounds.** 120 API requests a minute and 6 call starts a minute per client, and 20
+  calls per visitor per UTC day. The rate limits are counted per Cloudflare location and are
+  approximate. They stop one client from looping on the API; they do not stop a distributed
+  flood, which would need a WAF rule in front of the Worker.
+- **When the account allowance runs out,** API requests get a 429 from Cloudflare until the next
+  UTC day. The page still loads and shows a "the practice line is at capacity" message.
 
 ## Writing scenarios
 
@@ -182,16 +265,21 @@ give the call away and that the scripted caller can actually reveal the location
 - **The scripted caller is shallow.** It answers at most two questions per message and does not
   track emotional state. The model caller is the realistic one; the scripted one exists so the
   app, tests and CI work for free and deterministically.
+- **The public deployment is scripted only.** The Claude caller and the model rubric review
+  exist in the code and are tested, but they are switched off on the live site, which makes no
+  model calls. The review items on a scorecard are therefore self-review prompts there.
+- **Attempts are kept indefinitely** in D1. There is no retention job yet.
 - **Spend is an estimate.** It is computed from token usage and the configured prices, not read
   from a bill. It gates new model calls; it does not stop a call already in progress, which is
   bounded by the per-call message and time limits instead.
-- **No accounts.** Attempts are stored by id only. The visitor cap uses a salted per-day hash of
-  the client IP; raw IPs are not stored.
+- **No accounts.** Attempts are stored by id only. The visitor cap and rate limits use a salted
+  per-day hash of the client IP; raw IPs are not stored.
 
 ## Roadmap
 
-- Turnstile on call start, and an AI Gateway in front of the model calls for logging and rate
-  limits.
+- Turn the model caller on for the public site once a spend budget is agreed: Turnstile on call
+  start, and an AI Gateway in front of the model calls for logging and rate limits.
+- A retention job that deletes old attempts from D1.
 - Measured cost and latency per call from real model runs, published with the method used. The
   attempts table already records tokens, estimated cost and average caller latency per call.
 - More scenarios (non-English speaker, third-party caller, child caller) and a contributor guide

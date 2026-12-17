@@ -4,6 +4,33 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+Preparing the first public deployment at https://calltaker.hardenwallace.dev.
+
+### Added
+
+- Production `wrangler.jsonc`: custom domain route, no `workers.dev` or preview URLs, static
+  404 page, and scripted-only vars.
+- `ALLOW_MODEL_CALLS` switch. Unless it is exactly `true`, the caller is scripted, rubric review
+  is skipped and the API key is never read. The daily model budget now defaults to zero.
+- Per-client rate limits on the API and on starting calls, a 16 KB request body cap, and a cap
+  of 60 autosaves per call.
+- Sharing polish: canonical URL, Open Graph and Twitter card metadata with a preview image,
+  favicon, `robots.txt`, `sitemap.xml`, and a footer linking to the project page and source.
+- Security headers on static assets (CSP, `frame-ancestors 'none'`, HSTS, `nosniff`, referrer
+  policy) and on API responses.
+- README "Deploying" section with one-time commands and a free plan budget estimate.
+
+### Changed
+
+- The CAD entry is sent with every message and dispatch; autosave waits for a 2.5 second pause
+  and skips unchanged entries, and unsaved changes are flushed when the page is closed.
+- A call's Durable Object storage is deleted 10 minutes after hang-up (was an hour) and 30
+  minutes after an unfinished call started (was 75 minutes).
+- The home page describes the caller that is actually configured, and the rubric and scorecard
+  no longer mention model review when it is off.
+
 ## [0.1.0] - 2026-12-14
 
 First working version: text mode, scripted caller by default.

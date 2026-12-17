@@ -60,6 +60,6 @@ instructions", "Told the caller not to go next door".
 Each scenario also lists `rubric.review` items for the parts of the job that rules can't judge:
 taking control of a panicking caller, persistence without escalation, recognizing that gasping is
 not normal breathing. They are shown on the scorecard as self-review prompts. With
-`REVIEW_PROVIDER=anthropic`, a model rates each as met, partly or not met, with a comment and a
+`ALLOW_MODEL_CALLS=true` and `REVIEW_PROVIDER=anthropic` (never set on the public site), a model rates each as met, partly or not met, with a comment and a
 quoted line. Quotes that don't appear verbatim in the transcript are dropped. These ratings are
 advisory and never change the score.
