@@ -241,8 +241,10 @@ Check the current pages before relying on these figures.
   calls per visitor per UTC day. The rate limits are counted per Cloudflare location and are
   approximate. They stop one client from looping on the API; they do not stop a distributed
   flood, which would need a WAF rule in front of the Worker.
-- **When the account allowance runs out,** API requests get a 429 from Cloudflare until the next
-  UTC day. The page still loads and shows a "the practice line is at capacity" message.
+- **When the account allowance runs out,** requests that need the Worker fail with a Cloudflare
+  error until the allowance resets at 00:00 UTC. Static pages are not counted, so the page still
+  loads, and any API error without this app's own error body is shown as "the practice line is
+  at capacity".
 
 ## Writing scenarios
 

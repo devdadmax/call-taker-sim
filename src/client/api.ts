@@ -28,11 +28,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const data = (await res.json().catch(() => null)) as unknown;
   if (!res.ok) {
     const err = (data as ApiError | null)?.error;
-    if (!err && res.status === 429) {
-      // A 429 without this API's JSON error body came from the platform, not the app.
+    if (!err) {
+      // An error without this API's JSON body came from the platform, not the app: for example
+      // a rate limit, or the account's daily request allowance running out.
       throw new ApiRequestError(
-        429,
-        "busy",
+        res.status,
+        "unavailable",
         "The practice line is at capacity right now. Please try again later.",
       );
     }
