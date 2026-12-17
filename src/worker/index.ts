@@ -5,6 +5,7 @@ import { CallSession, type CallError, type Result } from "./call-session";
 import { chooseCaller, readConfig } from "./config";
 import { claimVisitorCall, getAttempt, getScenario, listScenarios, spentToday, utcDay } from "./db";
 import type { AppEnv } from "./env";
+import { API_SECURITY_HEADERS, MAX_BODY_BYTES } from "./http";
 
 export { CallSession };
 
@@ -17,6 +18,7 @@ const STATUS: Record<CallError, number> = {
   time_limit: 409,
   invalid_cad: 400,
   caller_failed: 502,
+  cad_limit: 429,
 };
 
 class HttpError extends Error {
@@ -33,9 +35,9 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
+      ...API_SECURITY_HEADERS,
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
-      "x-content-type-options": "nosniff",
     },
   });
 }
@@ -57,16 +59,25 @@ async function readJson<T>(request: Request, schema: z.ZodType<T>): Promise<T> {
       "Send JSON with content-type application/json.",
     );
   }
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (declared > MAX_BODY_BYTES) throw tooLarge();
   let body: unknown;
   try {
-    body = await request.json();
-  } catch {
+    const text = await request.text();
+    if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) throw tooLarge();
+    body = JSON.parse(text);
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
     throw new HttpError(400, "invalid_json", "The request body is not valid JSON.");
   }
   const parsed = schema.safeParse(body);
   if (!parsed.success)
     throw new HttpError(400, "invalid_request", "The request body has invalid fields.");
   return parsed.data;
+}
+
+function tooLarge(): HttpError {
+  return new HttpError(413, "too_large", "The request body is too large.");
 }
 
 /** A salted, per-day hash of the client IP, so the cap works without storing addresses. */
@@ -97,19 +108,43 @@ function callStub(env: AppEnv, callId: string): DurableObjectStub<CallSession> {
 }
 
 const StartBody = z.object({ scenarioId: z.string().min(1).max(100) });
-const SayBody = z.object({ text: z.string().max(2000) });
+const SayBody = z.object({ text: z.string().max(2000), cad: z.unknown().optional() });
 const CadBody = z.object({ cad: z.unknown() });
 const HangUpBody = z.object({ cad: z.unknown().optional() });
+
+/** Per-client rate limits, checked before any storage work. */
+async function enforceRateLimits(env: AppEnv, client: string, isCallStart: boolean): Promise<void> {
+  if (!(await env.API_LIMIT.limit({ key: client })).success) {
+    throw new HttpError(429, "rate_limited", "Too many requests. Wait a minute and try again.");
+  }
+  if (isCallStart && !(await env.START_LIMIT.limit({ key: client })).success) {
+    throw new HttpError(
+      429,
+      "rate_limited",
+      "Too many calls started in a short time. Wait a minute and try again.",
+    );
+  }
+}
 
 async function route(request: Request, env: AppEnv): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "");
   const method = request.method;
 
+  // Only /api/* is routed to the Worker first; anything else here is a miss.
+  if (path !== "/api" && !path.startsWith("/api/")) {
+    throw new HttpError(404, "not_found", "Not found.");
+  }
+
+  const config = readConfig(env);
+  const day = utcDay();
+  const client = await visitorKey(request, config.visitorSalt, day);
+  await enforceRateLimits(env, client, path === "/api/calls" && method === "POST");
+
   if (path === "/api/health" && method === "GET") return json({ ok: true });
 
   if (path === "/api/scenarios" && method === "GET") {
-    return json({ scenarios: await listScenarios(env.DB) });
+    return json({ scenarios: await listScenarios(env.DB), caller: config.callerProvider });
   }
 
   if (path === "/api/reference" && method === "GET") {
@@ -117,18 +152,19 @@ async function route(request: Request, env: AppEnv): Promise<Response> {
   }
 
   if (path === "/api/rubric" && method === "GET") {
-    return json({ checks: UNIVERSAL_CHECKS, bands: BAND_LABELS });
+    return json({
+      checks: UNIVERSAL_CHECKS,
+      bands: BAND_LABELS,
+      modelReview: config.reviewProvider !== "none",
+    });
   }
 
   if (path === "/api/calls" && method === "POST") {
     const { scenarioId } = await readJson(request, StartBody);
-    const config = readConfig(env);
     const found = await getScenario(env.DB, scenarioId);
     if (!found) throw new HttpError(404, "not_found", "No such scenario.");
 
-    const day = utcDay();
-    const visitor = await visitorKey(request, config.visitorSalt, day);
-    if (!(await claimVisitorCall(env.DB, visitor, day, config.visitorDailyCap))) {
+    if (!(await claimVisitorCall(env.DB, client, day, config.visitorDailyCap))) {
       throw new HttpError(
         429,
         "daily_limit",
@@ -158,8 +194,8 @@ async function route(request: Request, env: AppEnv): Promise<Response> {
     const stub = callStub(env, callId);
     if (!action && method === "GET") return json({ call: unwrap(await stub.view()) });
     if (action === "say" && method === "POST") {
-      const { text } = await readJson(request, SayBody);
-      return json(unwrap(await stub.say(text)));
+      const { text, cad } = await readJson(request, SayBody);
+      return json(unwrap(await stub.say(text, cad)));
     }
     if (action === "cad" && method === "PUT") {
       const { cad } = await readJson(request, CadBody);

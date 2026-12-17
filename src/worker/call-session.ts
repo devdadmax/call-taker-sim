@@ -19,8 +19,18 @@ export const LIMITS = {
   maxMessageChars: 500,
   maxTraineeTurns: 40,
   maxCallMs: 15 * 60_000,
-  /** How long a call's working state is kept after it ends or is abandoned. */
-  retainMs: 60 * 60_000,
+  /**
+   * Autosaves accepted per call. The CAD entry also rides along with every
+   * message, dispatch and hang-up, so hitting this loses nothing.
+   */
+  maxCadSaves: 60,
+  /**
+   * How long a scored call's working state is kept after hang-up, so a retried
+   * hang-up or a reload still finds its scorecard. The attempt itself is in D1.
+   */
+  endedRetainMs: 10 * 60_000,
+  /** How long past the call time limit an unfinished call is kept before it is deleted. */
+  abandonedRetainMs: 15 * 60_000,
 } as const;
 
 interface CallData {
@@ -39,6 +49,7 @@ interface CallData {
   usage: LlmUsage;
   costMicros: number;
   guardedReplies: number;
+  cadSaves: number;
   callerLatenciesMs: number[];
   attemptId: string | null;
   scorecard: Scorecard | null;
@@ -52,6 +63,7 @@ export type CallError =
   | "turn_limit"
   | "time_limit"
   | "invalid_cad"
+  | "cad_limit"
   | "caller_failed";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: CallError; message: string };
@@ -114,13 +126,14 @@ export class CallSession extends DurableObject<AppEnv> {
       usage: emptyUsage(),
       costMicros: 0,
       guardedReplies: 0,
+      cadSaves: 0,
       callerLatenciesMs: [],
       attemptId: null,
       scorecard: null,
     };
     await this.save(data);
     // Abandoned calls clean themselves up.
-    await this.ctx.storage.setAlarm(data.startedAt + LIMITS.maxCallMs + LIMITS.retainMs);
+    await this.ctx.storage.setAlarm(data.startedAt + LIMITS.maxCallMs + LIMITS.abandonedRetainMs);
     return this.toPublic(data);
   }
 
@@ -129,7 +142,14 @@ export class CallSession extends DurableObject<AppEnv> {
     return data ? ok(this.toPublic(data)) : fail("not_found", "No such call.");
   }
 
-  async say(text: string): Promise<Result<{ heard: Turn; reply: Turn; elapsedMs: number }>> {
+  /**
+   * The trainee says something. `cad`, when given, is the current CAD entry; it
+   * is saved with the turn so the browser rarely needs a separate autosave.
+   */
+  async say(
+    text: string,
+    cad?: unknown,
+  ): Promise<Result<{ heard: Turn; reply: Turn; elapsedMs: number }>> {
     const data = await this.load();
     if (!data) return fail("not_found", "No such call.");
     if (data.status !== "active") return fail("ended", "This call has ended.");
@@ -154,6 +174,11 @@ export class CallSession extends DurableObject<AppEnv> {
 
     const heard: Turn = { speaker: "trainee", text: message, at: elapsed };
     data.transcript.push(heard);
+    if (cad !== undefined) {
+      // A bad CAD entry must not cost the trainee their message; the autosave reports it.
+      const parsed = CadEntrySchema.safeParse(cad);
+      if (parsed.success) data.cad = parsed.data;
+    }
 
     this.busy = true;
     const t0 = Date.now();
@@ -195,27 +220,35 @@ export class CallSession extends DurableObject<AppEnv> {
     }
   }
 
+  /** Autosave from the browser. Capped per call; see LIMITS.maxCadSaves. */
   async updateCad(cad: unknown): Promise<Result<CadEntry>> {
+    const data = await this.load();
+    if (!data) return fail("not_found", "No such call.");
+    if (data.status !== "active") return fail("ended", "This call has ended.");
+    if (data.cadSaves >= LIMITS.maxCadSaves) {
+      return fail(
+        "cad_limit",
+        "Autosave is paused for this call. Your CAD entry is still sent with each message, dispatch and hang-up.",
+      );
+    }
+    const parsed = CadEntrySchema.safeParse(cad);
+    if (!parsed.success) return fail("invalid_cad", "The CAD entry has invalid fields.");
+    data.cad = parsed.data;
+    data.cadSaves += 1;
+    await this.save(data);
+    return ok(data.cad);
+  }
+
+  async dispatch(cad: unknown): Promise<Result<{ dispatchedAtMs: number }>> {
     const data = await this.load();
     if (!data) return fail("not_found", "No such call.");
     if (data.status !== "active") return fail("ended", "This call has ended.");
     const parsed = CadEntrySchema.safeParse(cad);
     if (!parsed.success) return fail("invalid_cad", "The CAD entry has invalid fields.");
     data.cad = parsed.data;
+    // The first dispatch is the one that counts; later presses only save the CAD entry.
+    data.dispatch ??= { at: Date.now() - data.startedAt, cad: data.cad };
     await this.save(data);
-    return ok(data.cad);
-  }
-
-  async dispatch(cad: unknown): Promise<Result<{ dispatchedAtMs: number }>> {
-    const updated = await this.updateCad(cad);
-    if (!updated.ok) return updated;
-    const data = await this.load();
-    if (!data) return fail("not_found", "No such call.");
-    // The first dispatch is the one that counts; later presses are no-ops.
-    if (!data.dispatch) {
-      data.dispatch = { at: Date.now() - data.startedAt, cad: data.cad };
-      await this.save(data);
-    }
     return ok({ dispatchedAtMs: data.dispatch.at });
   }
 
@@ -269,13 +302,15 @@ export class CallSession extends DurableObject<AppEnv> {
 
       data = { ...data, status: "ended", attemptId, scorecard };
       await this.save(data);
-      await this.ctx.storage.setAlarm(Date.now() + LIMITS.retainMs);
+      // The attempt is in D1 now; keep the working state only briefly.
+      await this.ctx.storage.setAlarm(Date.now() + LIMITS.endedRetainMs);
       return ok({ attemptId, scorecard });
     } finally {
       this.busy = false;
     }
   }
 
+  /** Deletes everything this call stored. Nothing is rescheduled, so the object goes idle for good. */
   override async alarm(): Promise<void> {
     this.cached = undefined;
     await this.ctx.storage.deleteAll();

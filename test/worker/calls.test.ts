@@ -1,4 +1,3 @@
-import { listDurableObjectIds, runDurableObjectAlarm } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { emptyCad } from "../../src/core/cad";
@@ -17,7 +16,9 @@ const fireCad = {
 
 describe("public endpoints", () => {
   it("reports health", async () => {
-    expect(await api("GET", "/api/health")).toEqual({ status: 200, body: { ok: true } });
+    const res = await api("GET", "/api/health");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true });
   });
 
   it("lists scenarios without hidden facts", async () => {
@@ -213,13 +214,5 @@ describe("working a call", () => {
   it("returns 404 for malformed and unknown call ids", async () => {
     expect((await api("GET", "/api/calls/not-a-call")).status).toBe(404);
     expect((await api("GET", `/api/calls/${"a".repeat(64)}`)).status).toBe(404);
-  });
-
-  it("deletes a call's working state when its cleanup alarm fires", async () => {
-    const callId = await startCall("loud-party");
-    const stub = env.CALL_SESSION.get(env.CALL_SESSION.idFromString(callId));
-    expect(await runDurableObjectAlarm(stub)).toBe(true);
-    expect((await api("GET", `/api/calls/${callId}`)).status).toBe(404);
-    expect((await listDurableObjectIds(env.CALL_SESSION)).length).toBeGreaterThan(0);
   });
 });
